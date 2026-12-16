@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import axios from "axios";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { recommendIrrigation } from "./irrigation.js";
 import { FARMING_KNOWLEDGE } from "./knowledge.js";
 
@@ -117,14 +119,39 @@ app.post("/api/assistant", async (req, res) => {
   }
 });
 
-app.post("/api/disease", (_req, res) => {
-  res.status(503).json({ error: "Disease detection is not configured: no model or inference service is connected. No image was classified." });
+app.post("/api/disease", async (_req, res) => {
+  const serviceURL = process.env.ML_SERVICE_URL;
+  if (!serviceURL) {
+    return res.status(503).json({
+      error: "Disease detection service is unavailable. Use `vercel dev` to provide the internal service binding. No image was classified.",
+    });
+  }
+  try {
+    const health = await api.get(new URL("/health", serviceURL).toString());
+    if (!health.data.configured) {
+      return res.status(503).json({
+        error: `${health.data.message} No image was classified.`,
+      });
+    }
+    return res.status(503).json({
+      error: "A model file is present, but image inference is not implemented. No image was classified.",
+    });
+  } catch (error) {
+    console.error("Disease service request failed:", error.message);
+    return res.status(503).json({
+      error: "Disease detection service could not be reached. No image was classified.",
+    });
+  }
 });
 
 app.get("/api/market", (_req, res) => {
   res.status(503).json({ error: "Market-price data is unavailable: a usable live source has not been configured or verified. No sample prices are shown." });
 });
 
-app.listen(port, () => {
-  console.log(`Agrotech AI API listening at http://localhost:${port}`);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  app.listen(port, () => {
+    console.log(`Agrotech AI API listening at http://localhost:${port}`);
+  });
+}
+
+export default app;
