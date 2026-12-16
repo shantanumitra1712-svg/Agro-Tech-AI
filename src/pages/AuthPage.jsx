@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 export default function AuthPage({ mode }) {
   const isRegister = mode === "register";
-  const { configured, login, register } = useAuth();
+  const { configured, authError, login, register } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,13 +40,14 @@ export default function AuthPage({ mode }) {
             Firebase Authentication is not configured. Sign-in is disabled — you can <Link to="/app">continue as a guest</Link> without creating an account.
           </Notice>
         )}
+        {authError && <Notice kind="error">{authError}</Notice>}
         {error && <Notice kind="error">{error}</Notice>}
         <form className="auth-form" onSubmit={submit}>
           <label htmlFor="email">Email address</label>
           <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
           <label htmlFor="password">Password</label>
           <input id="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} />
-          <button className="button button-primary button-full" type="submit" disabled={!configured || busy}>
+          <button className="button button-primary button-full" type="submit" disabled={!configured || Boolean(authError) || busy}>
             {busy && <LoaderCircle className="spin" size={18} />}
             {isRegister ? "Create account" : "Sign in"}
           </button>

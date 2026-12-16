@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { BadgeCheck, LoaderCircle, Save, UserRound } from "lucide-react";
 import Notice from "../components/Notice.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-import { db } from "../lib/firebase.js";
+import { firebaseConfigured, getFirestoreClient } from "../lib/firebase.js";
 
 const blankProfile = { name: "", location: "", farmSize: "", mainCrops: "" };
 
@@ -15,18 +14,19 @@ function readLocalProfile() {
 export default function ProfilePage() {
   const { user, configured } = useAuth();
   const [profile, setProfile] = useState(readLocalProfile);
-  const [loading, setLoading] = useState(Boolean(user && db));
+  const [loading, setLoading] = useState(Boolean(user && firebaseConfigured));
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
 
   useEffect(() => {
-    if (!user || !db) {
+    if (!user || !firebaseConfigured) {
       setProfile(readLocalProfile());
       setLoading(false);
       return undefined;
     }
     let active = true;
-    getDoc(doc(db, "farmers", user.uid))
+    Promise.all([getFirestoreClient(), import("firebase/firestore")])
+      .then(([db, firestore]) => firestore.getDoc(firestore.doc(db, "farmers", user.uid)))
       .then((snapshot) => {
         if (active && snapshot.exists()) setProfile({ ...blankProfile, ...snapshot.data() });
       })
@@ -40,8 +40,12 @@ export default function ProfilePage() {
     setSaving(true);
     setNotice(null);
     try {
-      if (user && db) {
-        await setDoc(doc(db, "farmers", user.uid), { ...profile, updatedAt: serverTimestamp() }, { merge: true });
+      if (user && firebaseConfigured) {
+        const [db, firestore] = await Promise.all([getFirestoreClient(), import("firebase/firestore")]);
+        await firestore.setDoc(firestore.doc(db, "farmers", user.uid), {
+          ...profile,
+          updatedAt: firestore.serverTimestamp(),
+        }, { merge: true });
         setNotice({ kind: "success", text: "Profile saved to your Firebase Firestore account." });
       } else {
         localStorage.setItem("agrotech-profile", JSON.stringify(profile));

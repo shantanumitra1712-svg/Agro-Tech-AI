@@ -1,7 +1,3 @@
-import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -10,8 +6,24 @@ const config = {
 };
 
 export const firebaseConfigured = Object.values(config).every(Boolean);
-const app = firebaseConfigured
-  ? (getApps().length ? getApp() : initializeApp(config))
-  : null;
-export const auth = app ? getAuth(app) : null;
-export const db = app ? getFirestore(app) : null;
+
+let appPromise;
+
+async function getFirebaseApp() {
+  if (!firebaseConfigured) throw new Error("Firebase is not configured.");
+  if (!appPromise) {
+    appPromise = import("firebase/app").then(({ getApp, getApps, initializeApp }) =>
+      getApps().length ? getApp() : initializeApp(config));
+  }
+  return appPromise;
+}
+
+export async function getAuthClient() {
+  const [firebaseApp, authModule] = await Promise.all([getFirebaseApp(), import("firebase/auth")]);
+  return authModule.getAuth(firebaseApp);
+}
+
+export async function getFirestoreClient() {
+  const [firebaseApp, firestoreModule] = await Promise.all([getFirebaseApp(), import("firebase/firestore")]);
+  return firestoreModule.getFirestore(firebaseApp);
+}
