@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import axios from "axios";
 import { recommendIrrigation } from "./irrigation.js";
+import { FARMING_KNOWLEDGE } from "./knowledge.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
@@ -10,7 +11,25 @@ app.use(express.json({ limit: "1mb" }));
 
 const geocodeCache = new Map();
 let lastGeocodeAt = 0;
+let geocodeQueue = Promise.resolve();
 const CACHE_MS = 5 * 60 * 1000;
+
+function searchNominatim(query) {
+  const request = geocodeQueue.then(async () => {
+    const delay = Math.max(0, 1100 - (Date.now() - lastGeocodeAt));
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    lastGeocodeAt = Date.now();
+    return api.get("https://nominatim.openstreetmap.org/search", {
+      params: { q: query, format: "jsonv2", limit: 5, addressdetails: 1 },
+      headers: {
+        "User-Agent": process.env.NOMINATIM_USER_AGENT || "AgrotechAI/0.1 (local hackathon prototype; contact: configure-NOMINATIM_USER_AGENT)",
+        "Accept-Language": "en",
+      },
+    });
+  });
+  geocodeQueue = request.then(() => undefined, () => undefined);
+  return request;
+}
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
@@ -21,16 +40,7 @@ app.get("/api/locations", async (req, res) => {
   if (cached && Date.now() - cached.at < CACHE_MS) return res.json({ results: cached.results });
 
   try {
-    const delay = Math.max(0, 1100 - (Date.now() - lastGeocodeAt));
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-    lastGeocodeAt = Date.now();
-    const response = await api.get("https://nominatim.openstreetmap.org/search", {
-      params: { q: query, format: "jsonv2", limit: 5, addressdetails: 1 },
-      headers: {
-        "User-Agent": process.env.NOMINATIM_USER_AGENT || "AgrotechAI/0.1 (local hackathon prototype; contact: configure-NOMINATIM_USER_AGENT)",
-        "Accept-Language": "en",
-      },
-    });
+    const response = await searchNominatim(query);
     const results = response.data.map((place) => ({
       id: place.place_id,
       name: place.name || place.display_name.split(",")[0],
@@ -93,7 +103,7 @@ app.post("/api/assistant", async (req, res) => {
       messages: [
         {
           role: "system",
-          content: "You are a local, practical farming information assistant. Give cautious, plain-language guidance. Ask for missing context such as crop, growth stage, soil, and location. Do not claim to diagnose disease, prescribe pesticides, or replace local agronomists. Encourage label directions and local expert advice for chemical use.",
+          content: `You are a local, practical farming information assistant. Give cautious, plain-language guidance. Ask for missing context such as crop, growth stage, soil, and location. Do not claim to diagnose disease, prescribe pesticides, or replace local agronomists. Encourage label directions and local expert advice for chemical use. Use this general knowledge base as background, and be clear when local or crop-specific information is missing:\n${FARMING_KNOWLEDGE}`,
         },
         { role: "user", content: question },
       ],

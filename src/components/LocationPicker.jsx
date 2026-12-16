@@ -8,8 +8,8 @@ export default function LocationPicker({ onSelect, selectedName }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function search(event) {
-    event.preventDefault();
+  async   function search(event) {
+    event?.preventDefault();
     if (query.trim().length < 2) {
       setError("Enter at least two characters to search.");
       return;
@@ -30,21 +30,24 @@ export default function LocationPicker({ onSelect, selectedName }) {
 
   return (
     <div className="location-picker">
-      <form className="search-form" onSubmit={search}>
+      <div className="search-form" role="search">
         <label className="sr-only" htmlFor="location-search">Search city, district, or village</label>
         <MapPin size={19} aria-hidden="true" />
         <input
           id="location-search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") search(event);
+          }}
           placeholder={selectedName || "Search city, district, or village"}
           autoComplete="off"
         />
-        <button className="button button-primary search-button" type="submit" disabled={loading}>
+        <button className="button button-primary search-button" type="button" onClick={search} disabled={loading}>
           {loading ? <LoaderCircle className="spin" size={18} /> : <Search size={18} />}
           <span>{loading ? "Searching" : "Search"}</span>
         </button>
-      </form>
+      </div>
       {error && <p className="field-error" role="alert">{error}</p>}
       {results.length > 0 && (
         <ul className="location-results" aria-label="Location search results">

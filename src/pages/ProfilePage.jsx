@@ -25,6 +25,7 @@ export default function ProfilePage() {
       return undefined;
     }
     let active = true;
+    setLoading(true);
     Promise.all([getFirestoreClient(), import("firebase/firestore")])
       .then(([db, firestore]) => firestore.getDoc(firestore.doc(db, "farmers", user.uid)))
       .then((snapshot) => {

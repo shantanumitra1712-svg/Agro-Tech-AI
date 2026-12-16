@@ -6,12 +6,26 @@ const DEFAULT_POLICY = {
 };
 
 function getPolicy() {
-  return {
-    lowMoisturePercent: Number(process.env.IRRIGATION_LOW_MOISTURE_PERCENT) || DEFAULT_POLICY.lowMoisturePercent,
-    adequateMoisturePercent: Number(process.env.IRRIGATION_ADEQUATE_MOISTURE_PERCENT) || DEFAULT_POLICY.adequateMoisturePercent,
-    highRainProbabilityPercent: Number(process.env.IRRIGATION_HIGH_RAIN_PERCENT) || DEFAULT_POLICY.highRainProbabilityPercent,
-    waterloggingMoisturePercent: Number(process.env.IRRIGATION_WATERLOGGING_MOISTURE_PERCENT) || DEFAULT_POLICY.waterloggingMoisturePercent,
+  const readPercent = (name, fallback) => {
+    const raw = process.env[name];
+    if (raw === undefined || raw.trim() === "") return fallback;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      throw new Error(`${name} must be a percentage from 0 to 100.`);
+    }
+    return value;
   };
+  const policy = {
+    lowMoisturePercent: readPercent("IRRIGATION_LOW_MOISTURE_PERCENT", DEFAULT_POLICY.lowMoisturePercent),
+    adequateMoisturePercent: readPercent("IRRIGATION_ADEQUATE_MOISTURE_PERCENT", DEFAULT_POLICY.adequateMoisturePercent),
+    highRainProbabilityPercent: readPercent("IRRIGATION_HIGH_RAIN_PERCENT", DEFAULT_POLICY.highRainProbabilityPercent),
+    waterloggingMoisturePercent: readPercent("IRRIGATION_WATERLOGGING_MOISTURE_PERCENT", DEFAULT_POLICY.waterloggingMoisturePercent),
+  };
+  if (policy.lowMoisturePercent >= policy.adequateMoisturePercent ||
+      policy.waterloggingMoisturePercent < policy.adequateMoisturePercent) {
+    throw new Error("Irrigation moisture thresholds are inconsistent. Low must be below adequate, and waterlogging must be at least adequate.");
+  }
+  return policy;
 }
 
 function validateInput(input) {

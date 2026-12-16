@@ -21,6 +21,8 @@ Open the Vite URL printed in the terminal (usually http://localhost:5173). The E
 
 The weather service uses OpenStreetMap Nominatim with a configurable descriptive User-Agent. Set `NOMINATIM_USER_AGENT` in `.env` to include a real contact address before using geocoding beyond a personal demo. Search is cached and throttled; do not use this app for bulk geocoding.
 
+Irrigation reference points can be adjusted in `.env` with `IRRIGATION_LOW_MOISTURE_PERCENT`, `IRRIGATION_ADEQUATE_MOISTURE_PERCENT`, `IRRIGATION_HIGH_RAIN_PERCENT`, and `IRRIGATION_WATERLOGGING_MOISTURE_PERCENT`. These are prototype rules, not crop-specific thresholds or a recommendation for any particular field.
+
 ## Optional integrations
 
 ### Local farming assistant
@@ -36,6 +38,10 @@ The API connects to `OLLAMA_URL` (default `http://localhost:11434`) and uses `OL
 ### Firebase Authentication
 
 Create a Firebase project and enable Email/Password sign-in, then add its web-app values to `.env` using the `VITE_FIREBASE_*` names above. With no valid configuration, sign-in and registration are disabled; the app can still be explored in clearly labeled guest mode. No fake account is created.
+
+### Disease service scaffold
+
+`ml_service/main.py` provides an optional FastAPI health/prediction scaffold. Run it with `python -m pip install -r ml_service/requirements.txt` followed by `python -m uvicorn ml_service.main:app --reload --port 8000`. It intentionally returns “not configured” until both trained MobileNetV2 weights and a compatible inference implementation exist. No model, TensorFlow install, training run, or dataset is included.
 
 ## What is and is not live
 
